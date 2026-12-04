@@ -17,6 +17,23 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    # A throwaway Postgres for the database tests. It exists only for this run.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: transitpulse
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: transitpulse_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U transitpulse"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v4
 
@@ -39,6 +56,8 @@ jobs:
 
       - name: Test
         run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://transitpulse:ci-only-password@localhost:5432/transitpulse_test
 
       - name: Build web app
         run: npm run build --workspace web

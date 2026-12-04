@@ -12,6 +12,7 @@ Requirements: Node.js 26 LTS or newer (see `.nvmrc`) and Docker Desktop.
 cp .env.example .env          # then set a password in .env
 docker compose up -d          # starts Postgres and Redis
 npm install
+npm run gtfs:import            # downloads and loads the timetable (about 1 minute)
 npm run dev:worker            # downloads live Calgary Transit feeds every 30 s
 npm run dev:server            # API on http://localhost:4000
 npm run dev:web               # web app on http://localhost:5173
