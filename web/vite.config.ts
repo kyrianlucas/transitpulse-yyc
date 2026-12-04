@@ -10,6 +10,8 @@ export default defineConfig({
     // sees one origin and we avoid CORS setup.
     proxy: {
       '/api': 'http://localhost:4000',
+      // Socket.IO's live connection. `ws: true` lets WebSocket upgrades through.
+      '/socket.io': { target: 'http://localhost:4000', ws: true },
     },
   },
   test: {

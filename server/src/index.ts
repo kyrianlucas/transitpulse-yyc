@@ -1,12 +1,16 @@
 import './env.js';
+import { createServer } from 'node:http';
 import pg from 'pg';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
+import { Server } from 'socket.io';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createCatalog } from './gtfs/catalog.js';
+import { startBroadcaster, type LiveServer } from './live/broadcaster.js';
 import { redisKeyValue } from './live/keyValue.js';
 import { createLiveStore } from './live/liveStore.js';
+import { redisSubscribe } from './live/redisSubscribe.js';
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL });
@@ -15,7 +19,7 @@ const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 5 });
 // Don't let a dropped DB connection crash the process; the health check will report it.
 pool.on('error', (err) => log.warn({ err }, 'Postgres pool error'));
 
-const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
+const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1 });
 redis.on('error', (err) => log.warn({ err: err.message }, 'Redis error'));
 
 const liveStore = createLiveStore(redisKeyValue(redis));
@@ -40,14 +44,30 @@ const app = createApp({
   },
 });
 
-const server = app.listen(config.PORT, () => {
+// Express handles normal HTTP requests. Socket.IO shares the same server and port
+// for the long-lived WebSocket connections that push live updates to browsers.
+const server = createServer(app);
+const io: LiveServer = new Server(server, { serveClient: false });
+io.on('connection', (socket) => {
+  log.debug({ clients: io.engine.clientsCount }, `Browser connected (${socket.id})`);
+});
+
+const stopBroadcaster = await startBroadcaster({
+  io,
+  store: liveStore,
+  subscribe: redisSubscribe(redis),
+  onError: (err) => log.error({ err }, 'Broadcast failed'),
+});
+
+server.listen(config.PORT, () => {
   log.info(`TransitPulse API listening on http://localhost:${config.PORT}`);
 });
 
 // Close connections cleanly on Ctrl+C or when Docker stops the container.
 async function shutdown(signal: string) {
   log.info(`${signal} received, shutting down`);
-  server.close();
+  await stopBroadcaster().catch(() => {});
+  await io.close(); // also closes the HTTP server
   await Promise.allSettled([pool.end(), redis.quit()]);
   process.exit(0);
 }

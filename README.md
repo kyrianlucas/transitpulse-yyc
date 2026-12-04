@@ -15,7 +15,7 @@ npm install
 npm run gtfs:import            # downloads and loads the timetable (about 1 minute)
 npm run dev:worker            # downloads live Calgary Transit feeds every 30 s
 npm run dev:server            # API on http://localhost:4000
-npm run dev:web               # web app on http://localhost:5173
+npm run dev:web               # live map on http://localhost:5173
 ```
 
 Run every check that CI runs:

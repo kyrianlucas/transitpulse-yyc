@@ -2,6 +2,7 @@ export * from './health.js';
 export * from './delay.js';
 export * from './realtime.js';
 export * from './api.js';
+export * from './socket.js';
 
 /** Required by the Open Government Licence – City of Calgary (section 4). Show it wherever data appears. */
 export const DATA_ATTRIBUTION =
