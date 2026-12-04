@@ -1,13 +1,9 @@
-import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
+import './env.js';
 import pg from 'pg';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
-
-// The .env file lives at the repo root, one folder above server/.
-dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL });
