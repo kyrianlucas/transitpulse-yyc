@@ -1,0 +1,9 @@
+export * from './health.js';
+export * from './delay.js';
+
+/** Required by the Open Government Licence – City of Calgary (section 4). Show it wherever data appears. */
+export const DATA_ATTRIBUTION =
+  'Contains information licensed under the Open Government Licence – City of Calgary.';
+
+export const DATA_LICENCE_URL =
+  'https://data.calgary.ca/stories/s/Open-Calgary-Terms-of-Use/u45n-7awa';
