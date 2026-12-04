@@ -4,6 +4,9 @@ import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
+import { createCatalog } from './gtfs/catalog.js';
+import { redisKeyValue } from './live/keyValue.js';
+import { createLiveStore } from './live/liveStore.js';
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL });
@@ -15,10 +18,25 @@ pool.on('error', (err) => log.warn({ err }, 'Postgres pool error'));
 const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
 redis.on('error', (err) => log.warn({ err: err.message }, 'Redis error'));
 
+const liveStore = createLiveStore(redisKeyValue(redis));
+
+/** If the newest vehicle data is older than this, the worker is probably stuck. */
+const MAX_LIVE_AGE_SECONDS = 180;
+
 const app = createApp({
+  liveStore,
+  catalog: createCatalog(pool),
+  logError: (err) => log.error({ err }, 'Request failed'),
   healthChecks: {
     postgres: () => pool.query('SELECT 1'),
     redis: () => redis.ping(),
+    liveFeed: async () => {
+      const snapshot = await liveStore.getVehicles();
+      if (!snapshot) throw new Error('No live data');
+      if (Date.now() / 1000 - snapshot.feedTimestamp > MAX_LIVE_AGE_SECONDS) {
+        throw new Error('Live data is stale');
+      }
+    },
   },
 });
 

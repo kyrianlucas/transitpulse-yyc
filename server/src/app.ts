@@ -1,5 +1,10 @@
-import express, { type Express } from 'express';
+import express, { type ErrorRequestHandler, type Express } from 'express';
 import type { HealthResponse, ServiceState } from '@transitpulse/shared';
+import { catalogRouter } from './api/catalogRoutes.js';
+import { liveRouter } from './api/liveRoutes.js';
+import { BadRequestError } from './api/validate.js';
+import type { Catalog } from './gtfs/catalog.js';
+import type { LiveStore } from './live/liveStore.js';
 
 /** A health check resolves if the service is reachable and throws if not. */
 export type HealthCheck = () => Promise<unknown>;
@@ -7,6 +12,12 @@ export type HealthCheck = () => Promise<unknown>;
 export interface AppDeps {
   /** Named checks, e.g. { postgres: () => pool.query('SELECT 1') }. */
   healthChecks: Record<string, HealthCheck>;
+  liveStore: LiveStore;
+  catalog: Catalog;
+  /** Injected in tests to control "now". */
+  now?: () => number;
+  /** Where to report unexpected errors (pino in production). */
+  logError?: (err: unknown) => void;
 }
 
 /**
@@ -40,6 +51,26 @@ export function createApp(deps: AppDeps): Express {
     };
     res.status(allUp ? 200 : 503).json(body);
   });
+
+  app.use('/api', liveRouter(deps.liveStore, deps.now));
+  app.use('/api', catalogRouter(deps.catalog));
+
+  // Unknown /api URLs get a JSON 404 (instead of Express' default HTML page).
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
+  // Express 5 sends errors thrown in async handlers here automatically.
+  const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+    if (err instanceof BadRequestError) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    deps.logError?.(err);
+    // Never leak internal details (SQL, stack traces) to the browser.
+    res.status(500).json({ error: 'Something went wrong' });
+  };
+  app.use(errorHandler);
 
   return app;
 }

@@ -6,6 +6,7 @@ import { strToU8, zipSync } from 'fflate';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../db/migrate.js';
+import { createCatalog } from './catalog.js';
 import { importGtfsZip } from './importer.js';
 import {
   getActiveServiceIds,
@@ -22,6 +23,12 @@ import { serviceDayStart } from './time.js';
  */
 const url = process.env.TEST_DATABASE_URL;
 
+// On a laptop without Docker, skipping is handy. In CI it would hide a broken setup,
+// so there a missing test database is an error, not a quiet skip.
+if (process.env.CI && !url) {
+  throw new Error('TEST_DATABASE_URL must be set in CI so the database tests run');
+}
+
 /** A tiny, handmade timetable that covers the tricky cases. */
 const FEED = {
   'agency.txt':
@@ -37,6 +44,7 @@ const FEED = {
     'stop_id,stop_code,stop_name,stop_lat,stop_lon',
     'S1,1,"First St",  51.05,-114.07',
     'S2,2,"Second St",51.06,-114.08',
+    'S3,1700,"Hidden Creek 50% Plaza",51.15,-114.1',
   ].join('\n'),
   'calendar.txt': [
     'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date',
@@ -139,6 +147,28 @@ describe.skipIf(!url)('GTFS import and schedule queries (Postgres)', () => {
     });
     expect(routes.get('T4')?.routeType).toBe(0); // CTrain
     expect(routes.has('not-a-trip')).toBe(false);
+  });
+
+  it('lists each route number once, sorted numerically', async () => {
+    const routes = await createCatalog(pool).listRoutes();
+    expect(routes.map((r) => [r.shortName, r.routeType])).toEqual([
+      ['3', 3],
+      ['201', 0],
+    ]);
+  });
+
+  it('finds stops by name or by the number on the sign', async () => {
+    const catalog = createCatalog(pool);
+    expect((await catalog.searchStops('second')).map((s) => s.stopId)).toEqual(['S2']);
+    expect((await catalog.searchStops('1700')).map((s) => s.stopId)).toEqual(['S3']);
+    expect(await catalog.getStop('S1')).toMatchObject({ name: 'First St', lat: 51.05 });
+    expect(await catalog.getStop('nope')).toBeNull();
+  });
+
+  it('treats % in a search as a normal character, not a wildcard', async () => {
+    const catalog = createCatalog(pool);
+    expect((await catalog.searchStops('50%')).map((s) => s.stopId)).toEqual(['S3']);
+    expect(await catalog.searchStops('%%')).toEqual([]);
   });
 
   it('keeps the old timetable when a new import fails', async () => {

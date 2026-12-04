@@ -97,8 +97,10 @@ export class FeedPoller {
         // Same data as last time: skip all the parsing and downstream work.
         this.options.onUnchanged?.(kind, timestamp);
       } else {
-        this.lastTimestamp.set(kind, timestamp);
         await this.options.onUpdate(toUpdate(kind, raw, Math.floor(now() / 1000)));
+        // Only remember this timestamp once onUpdate succeeded. If saving failed
+        // (e.g. Redis was down), the next poll must try again, not skip it as "unchanged".
+        this.lastTimestamp.set(kind, timestamp);
       }
     } catch (err) {
       if (!this.running) return; // we were stopped mid-download; that's not an error

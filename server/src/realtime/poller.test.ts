@@ -104,6 +104,27 @@ describe('FeedPoller', () => {
     poller.stop();
   });
 
+  it('retries the same feed if saving it failed', async () => {
+    const fetchImpl = vi.fn(async () => new Response(vehicleFeed(1000)));
+    let saveAttempts = 0;
+    const poller = new FeedPoller({
+      urls: { vehiclePositions: 'https://example.com/vp.pb' },
+      intervalMs: INTERVAL,
+      fetchImpl,
+      onUpdate: () => {
+        saveAttempts++;
+        if (saveAttempts === 1) throw new Error('Redis is down');
+      },
+    });
+
+    poller.start();
+    await vi.advanceTimersByTimeAsync(0); // save fails
+    await vi.advanceTimersByTimeAsync(60_000); // backoff, then same feed again
+
+    expect(saveAttempts).toBe(2); // not skipped as "unchanged"
+    poller.stop();
+  });
+
   it('treats a garbage response as an error, not a crash', async () => {
     const fetchImpl = vi.fn(async () => new Response('<html>maintenance</html>'));
     const { poller, updates, errors } = makePoller(fetchImpl);
