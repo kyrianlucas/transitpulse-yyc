@@ -1,5 +1,5 @@
 import type { GhostReport, VehiclesSnapshot } from '@transitpulse/shared';
-import { getTripsActiveAt, type Db } from '../gtfs/schedule.js';
+import { getTripsActiveAt, type Db, type ScheduledTrip } from '../gtfs/schedule.js';
 import { GhostDetector } from './detector.js';
 import { expectedPosition, getTripPaths } from './position.js';
 
@@ -17,6 +17,12 @@ export interface GhostCheckerDeps {
   getPaths?: typeof getTripPaths;
 }
 
+export interface GhostCheck {
+  report: GhostReport;
+  /** Every trip the timetable said was running (for the reliability history). */
+  scheduled: ScheduledTrip[];
+}
+
 /**
  * Glue between the database and the pure detector: load the trips that should be
  * running, run the detector, then add "where it should be now" to each ghost.
@@ -30,7 +36,7 @@ export function createGhostChecker(deps: GhostCheckerDeps) {
     vehicles: VehiclesSnapshot,
     canceledTripIds: ReadonlySet<string>,
     wallClockSeconds: number,
-  ): Promise<GhostReport | null> => {
+  ): Promise<GhostCheck | null> => {
     if (wallClockSeconds - vehicles.feedTimestamp > MAX_FEED_AGE_SECONDS) return null;
 
     // Check against the feed's own time, not the wall clock: the feed is ~40-60 s
@@ -44,7 +50,7 @@ export function createGhostChecker(deps: GhostCheckerDeps) {
       result.ghosts.map((g) => ({ tripId: g.trip.tripId, serviceDate: g.trip.serviceDate })),
     );
 
-    return {
+    const report: GhostReport = {
       ...result,
       ghosts: result.ghosts.map(({ trip, missingSince }) => {
         const position = expectedPosition(paths.get(trip.tripId) ?? [], now);
@@ -60,6 +66,7 @@ export function createGhostChecker(deps: GhostCheckerDeps) {
         };
       }),
     };
+    return { report, scheduled };
   };
 }
 

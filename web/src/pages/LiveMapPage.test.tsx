@@ -8,15 +8,15 @@ import type {
   LiveVehicle,
   VehiclesSnapshot,
 } from '@transitpulse/shared';
-import { App } from './App.js';
-import { fakeSocket } from './test/fakeSocket.js';
+import { App } from '../App.js';
+import { fakeSocket } from '../test/fakeSocket.js';
 
 /*
  * Leaflet needs a real browser to measure and draw the map, which the test
  * environment (jsdom) doesn't have. So we replace the map with a stand-in that
  * just lists the vehicles it was given. Everything else runs for real.
  */
-vi.mock('./components/LiveMap.js', () => ({
+vi.mock('../components/LiveMap.js', () => ({
   LiveMap: ({ vehicles, ghosts }: { vehicles: LiveVehicle[]; ghosts: GhostTrip[] }) => (
     <>
       <ul aria-label="map">
@@ -58,7 +58,7 @@ afterEach(cleanup);
 const mapItems = () =>
   screen.getAllByRole('listitem').filter((li) => li.closest('[aria-label="map"]'));
 
-describe('App', () => {
+describe('Live map page', () => {
   it('shows "Connecting" until the server answers, then "Live"', () => {
     const server = fakeSocket();
     render(<App connect={server.connect} />);

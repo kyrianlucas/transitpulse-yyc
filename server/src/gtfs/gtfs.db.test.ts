@@ -1,11 +1,11 @@
-import '../env.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../db/migrate.js';
+import { createTestDb, TEST_DATABASE_URL as url } from '../db/testDb.js';
 import { createCatalog } from './catalog.js';
 import { importGtfsZip } from './importer.js';
 import {
@@ -17,17 +17,9 @@ import {
 import { serviceDayStart } from './time.js';
 
 /*
- * These tests use a real Postgres database (TEST_DATABASE_URL), separate from
- * your normal one because they wipe it. They are skipped when it isn't set.
+ * These tests use a real Postgres database (TEST_DATABASE_URL; see db/testDb.ts).
  * Locally: docker compose up -d. In CI: GitHub Actions starts a Postgres service.
  */
-const url = process.env.TEST_DATABASE_URL;
-
-// On a laptop without Docker, skipping is handy. In CI it would hide a broken setup,
-// so there a missing test database is an error, not a quiet skip.
-if (process.env.CI && !url) {
-  throw new Error('TEST_DATABASE_URL must be set in CI so the database tests run');
-}
 
 /** A tiny, handmade timetable that covers the tricky cases. */
 const FEED = {
@@ -88,11 +80,7 @@ describe.skipIf(!url)('GTFS import and schedule queries (Postgres)', () => {
   let dir: string;
 
   beforeAll(async () => {
-    // Safety net: this wipes the database, so refuse anything that isn't clearly a test DB.
-    if (!url?.includes('test')) throw new Error('TEST_DATABASE_URL must point to a test database');
-    pool = new pg.Pool({ connectionString: url });
-    await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
-    await runMigrations(pool);
+    pool = await createTestDb('test_gtfs');
     dir = mkdtempSync(join(tmpdir(), 'gtfs-test-'));
     await importGtfsZip(pool, writeZip(dir, 'feed.zip', FEED));
   });

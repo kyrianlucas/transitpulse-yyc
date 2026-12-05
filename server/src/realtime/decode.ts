@@ -101,6 +101,21 @@ function validTime(event: RawStopTimeEvent | undefined): number | null {
   return typeof time === 'number' && time > 0 ? time : null;
 }
 
+const DAY_SECONDS = 86_400;
+
+/**
+ * Calgary's trip-updates feed often dates its predictions one day too late
+ * (likely it picks the service date in UTC, which is "tomorrow" after 6 p.m. in
+ * Calgary). A prediction is always about the next few hours, never a day away,
+ * so we move each time by whole days to whichever day is closest to the
+ * feed's own clock. Correct times are unchanged.
+ */
+export function fixDayShift(time: number | null, feedTime: number): number | null {
+  if (time === null) return null;
+  const days = Math.round((time - feedTime) / DAY_SECONDS);
+  return time - days * DAY_SECONDS;
+}
+
 function nonEmpty(value: string | undefined): string | null {
   return value ? value : null;
 }
@@ -131,6 +146,7 @@ export function parseVehiclePositions(feed: RawFeed): VehiclePosition[] {
 
 export function parseTripUpdates(feed: RawFeed): TripUpdate[] {
   const updates: TripUpdate[] = [];
+  const now = feedTimestamp(feed);
 
   for (const entity of feed.entity ?? []) {
     const tu = entity.tripUpdate;
@@ -140,8 +156,8 @@ export function parseTripUpdates(feed: RawFeed): TripUpdate[] {
     const stopTimeUpdates: StopTimePrediction[] = (tu.stopTimeUpdate ?? []).map((stu) => ({
       stopId: nonEmpty(stu.stopId),
       stopSequence: typeof stu.stopSequence === 'number' ? stu.stopSequence : null,
-      arrivalTime: validTime(stu.arrival),
-      departureTime: validTime(stu.departure),
+      arrivalTime: fixDayShift(validTime(stu.arrival), now),
+      departureTime: fixDayShift(validTime(stu.departure), now),
       skipped: stu.scheduleRelationship === 'SKIPPED',
     }));
 

@@ -21,11 +21,56 @@ body,
   margin: 0;
 }
 
+/* ---------- app shell: top bar + page ---------- */
+
+.app {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+
+.topbar {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  padding: 0.6rem 1.25rem;
+  background: #fff;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.topbar a {
+  color: #57606a;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.topbar a[aria-current='page'] {
+  color: #1c1c1c;
+  box-shadow: 0 2px 0 var(--bus);
+}
+
+.topbar .topbar__brand {
+  margin-right: auto;
+  color: #1c1c1c;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+/* Visible to screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Sidebar on the left, map fills the rest. Stacks vertically on phones. */
 .layout {
   display: grid;
   grid-template-columns: 300px 1fr;
-  height: 100%;
+  min-height: 0; /* lets the map shrink to the space left under the top bar */
 }
 
 @media (max-width: 700px) {
@@ -248,4 +293,212 @@ body,
     border-right: none;
     border-bottom: 1px solid #d0d7de;
   }
+}
+
+/* ---------- reliability pages ---------- */
+
+.page {
+  overflow-y: auto;
+  padding: 1.25rem;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.page__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: end;
+  justify-content: space-between;
+}
+
+.page__header h1 {
+  margin: 0.25rem 0 0;
+  font-size: 1.5rem;
+}
+
+.back-link {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.field--inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.page__footer {
+  margin-top: 2rem;
+  font-size: 0.8rem;
+}
+
+.page__footer a {
+  color: #57606a;
+}
+
+.error {
+  color: var(--train);
+}
+
+.segmented {
+  display: inline-flex;
+  margin: 0.5rem 0 1rem;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented button {
+  padding: 0.35rem 0.8rem;
+  border: none;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: #1c1c1c;
+  color: #fff;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid #eaeef2;
+  text-align: right;
+}
+
+.data-table th:first-child {
+  text-align: left;
+}
+
+.data-table thead th {
+  font-size: 0.8rem;
+  color: #57606a;
+  font-weight: 600;
+}
+
+.data-table__few td {
+  color: #8c959f;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.cards div {
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+}
+
+.cards dt {
+  font-size: 0.8rem;
+  color: #57606a;
+}
+
+.cards dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap {
+  margin: 0;
+}
+
+.heatmap figcaption {
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.heatmap__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0;
+  margin: 0 0 0.75rem;
+  list-style: none;
+  font-size: 0.8rem;
+  color: #57606a;
+}
+
+.heatmap__legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.heatmap__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.heatmap__swatch--empty,
+.heatmap__cell--empty {
+  background: #eef1f4;
+}
+
+.heatmap__scroll {
+  overflow-x: auto;
+}
+
+.heatmap table {
+  /* the 2px gaps between squares are the page colour showing through */
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap th {
+  color: #57606a;
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+
+.heatmap tbody th {
+  text-align: left;
+}
+
+.heatmap__cell {
+  min-width: 2.4rem;
+  height: 1.9rem;
+  border-radius: 4px;
+  text-align: center;
+  font-weight: 700;
+  cursor: default;
+}
+
+.heatmap__cell:hover,
+.heatmap__cell:focus {
+  outline: 2px solid #1c1c1c;
+  outline-offset: 1px;
+}
+
+.heatmap__cell--few {
+  opacity: 0.45;
+}
+
+.heatmap__detail {
+  min-height: 1.4em;
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.9rem;
 }

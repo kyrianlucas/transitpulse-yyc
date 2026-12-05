@@ -3,6 +3,7 @@ import request from 'supertest';
 import type { AlertsSnapshot, LiveVehicle, RouteSummary, StopSummary } from '@transitpulse/shared';
 import { createApp, type AppDeps } from './app.js';
 import type { Catalog } from './gtfs/catalog.js';
+import type { Reliability } from './history/stats.js';
 import { memoryKeyValue } from './live/keyValue.js';
 import { createLiveStore } from './live/liveStore.js';
 
@@ -41,12 +42,42 @@ const fakeCatalog: Catalog = {
   getStop: async (id) => (id === '1700' ? STOP : null),
 };
 
+const EMPTY_STATS = {
+  arrivals: 0,
+  onTimePct: null,
+  earlyPct: null,
+  latePct: null,
+  avgDelaySeconds: null,
+  tripsChecked: 0,
+  ghostTrips: 0,
+  ghostPct: null,
+  canceledTrips: 0,
+};
+
+const fakeReliability: Reliability = {
+  overview: async (days, now) => ({
+    days,
+    from: now - days * 86_400,
+    to: now,
+    routes: [{ route: '3', ...EMPTY_STATS, arrivals: 10, onTimePct: 80 }],
+  }),
+  forRoute: async (route, days, now) => ({
+    route,
+    days,
+    from: now - days * 86_400,
+    to: now,
+    overall: EMPTY_STATS,
+    cells: [],
+  }),
+};
+
 function makeApp(overrides: Partial<AppDeps> = {}) {
   const liveStore = createLiveStore(memoryKeyValue().store);
   const app = createApp({
     healthChecks: {},
     liveStore,
     catalog: fakeCatalog,
+    reliability: fakeReliability,
     now: () => NOW_SECONDS * 1000,
     ...overrides,
   });
@@ -222,6 +253,25 @@ describe('timetable endpoints', () => {
     const { app } = makeApp();
     expect((await request(app).get('/api/stops/1700')).body).toEqual(STOP);
     expect((await request(app).get('/api/stops/nope')).status).toBe(404);
+  });
+});
+
+describe('reliability endpoints', () => {
+  it('GET /api/reliability covers the last 28 days by default', async () => {
+    const { app } = makeApp();
+    const res = await request(app).get('/api/reliability');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ days: 28, to: NOW_SECONDS, from: NOW_SECONDS - 28 * 86_400 });
+    expect(res.body.routes[0]).toMatchObject({ route: '3', onTimePct: 80 });
+  });
+
+  it('GET /api/reliability/:route takes ?days= and checks the route number', async () => {
+    const { app } = makeApp();
+    const ok = await request(app).get('/api/reliability/302?days=7');
+    expect(ok.body).toMatchObject({ route: '302', days: 7 });
+
+    expect((await request(app).get('/api/reliability/3?days=999')).status).toBe(400);
+    expect((await request(app).get('/api/reliability/3;drop')).status).toBe(400);
   });
 });
 

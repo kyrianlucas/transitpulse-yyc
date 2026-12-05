@@ -32,11 +32,7 @@ export function Sidebar(props: Props) {
 
   return (
     <aside className="sidebar">
-      <header>
-        <h1>TransitPulse YYC</h1>
-        <p className="tagline">Live Calgary Transit, ghost buses and route reliability</p>
-      </header>
-
+      <h1 className="visually-hidden">Live map</h1>
       <p className={`status status--${status}`} role="status">
         <span className="status__dot" aria-hidden="true" />
         {STATUS_TEXT[status]}

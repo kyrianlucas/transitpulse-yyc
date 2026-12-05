@@ -48,9 +48,10 @@ describe('createGhostChecker', () => {
   it('reports ghosts with where they should be on the map', async () => {
     const { check } = makeChecker();
 
-    const report = await check(emptyVehicles, new Set(), FEED_TIME + 45);
+    const result = await check(emptyVehicles, new Set(), FEED_TIME + 45);
 
-    expect(report?.ghosts).toEqual([
+    expect(result?.scheduled).toEqual([ghostTrip]);
+    expect(result?.report.ghosts).toEqual([
       {
         tripId: 'G1',
         routeShortName: '6',
@@ -73,15 +74,15 @@ describe('createGhostChecker', () => {
   it('skips the check when the feed is too old to trust', async () => {
     const { check, getScheduled } = makeChecker();
 
-    const report = await check(emptyVehicles, new Set(), FEED_TIME + MAX_FEED_AGE_SECONDS + 1);
+    const result = await check(emptyVehicles, new Set(), FEED_TIME + MAX_FEED_AGE_SECONDS + 1);
 
-    expect(report).toBeNull();
+    expect(result).toBeNull();
     expect(getScheduled).not.toHaveBeenCalled();
   });
 
   it('passes cancellations through to the detector', async () => {
     const { check } = makeChecker();
-    const report = await check(emptyVehicles, new Set(['G1']), FEED_TIME);
-    expect(report).toMatchObject({ canceled: 1, ghosts: [] });
+    const result = await check(emptyVehicles, new Set(['G1']), FEED_TIME);
+    expect(result?.report).toMatchObject({ canceled: 1, ghosts: [] });
   });
 });

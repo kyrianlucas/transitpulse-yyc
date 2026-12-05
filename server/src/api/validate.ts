@@ -11,7 +11,12 @@ export class BadRequestError extends Error {
  * Never trust input from the browser: anyone can type any URL.
  */
 export function parseQuery<T extends z.ZodType>(req: Request, schema: T): z.infer<T> {
-  const result = schema.safeParse(req.query);
+  return parseInput(req.query, schema);
+}
+
+/** Check any input from the browser (query string, URL parts) against a zod schema. */
+export function parseInput<T extends z.ZodType>(input: unknown, schema: T): z.infer<T> {
+  const result = schema.safeParse(input);
   if (!result.success) {
     const issue = result.error.issues[0];
     throw new BadRequestError(

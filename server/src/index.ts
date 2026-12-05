@@ -7,6 +7,7 @@ import { Server } from 'socket.io';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createCatalog } from './gtfs/catalog.js';
+import { createReliability } from './history/stats.js';
 import { startBroadcaster, type LiveServer } from './live/broadcaster.js';
 import { redisKeyValue } from './live/keyValue.js';
 import { createLiveStore } from './live/liveStore.js';
@@ -30,6 +31,7 @@ const MAX_LIVE_AGE_SECONDS = 180;
 const app = createApp({
   liveStore,
   catalog: createCatalog(pool),
+  reliability: createReliability(pool),
   logError: (err) => log.error({ err }, 'Request failed'),
   healthChecks: {
     postgres: () => pool.query('SELECT 1'),

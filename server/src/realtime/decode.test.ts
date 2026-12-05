@@ -7,6 +7,7 @@ import {
   feedTimestamp,
   htmlToText,
   parseAlerts,
+  fixDayShift,
   parseTripUpdates,
   parseVehiclePositions,
 } from './decode.js';
@@ -110,6 +111,25 @@ describe('parseTripUpdates', () => {
     ]);
   });
 
+  it('moves predictions that are dated a day too late back to the right day', () => {
+    const feed = decodeFeed(
+      buildFeed(NOW, [
+        {
+          id: 'e1',
+          tripUpdate: {
+            trip: { tripId: 'T1' },
+            stopTimeUpdate: [
+              { stopSequence: 1, arrival: { time: NOW + 86_400 + 90 } }, // a day off
+              { stopSequence: 2, arrival: { time: NOW + 300 } }, // already right
+            ],
+          },
+        },
+      ]),
+    );
+    const times = parseTripUpdates(feed)[0]?.stopTimeUpdates.map((s) => s.arrivalTime);
+    expect(times).toEqual([NOW + 90, NOW + 300]);
+  });
+
   it('flags cancelled trips', () => {
     const feed = decodeFeed(
       buildFeed(NOW, [
@@ -117,6 +137,14 @@ describe('parseTripUpdates', () => {
       ]),
     );
     expect(parseTripUpdates(feed)[0]?.canceled).toBe(true);
+  });
+});
+
+describe('fixDayShift', () => {
+  it('keeps times within half a day of the feed time, and leaves unknown as unknown', () => {
+    expect(fixDayShift(1_000_000 - 86_400 - 60, 1_000_000)).toBe(1_000_000 - 60);
+    expect(fixDayShift(1_000_000 + 2 * 3600, 1_000_000)).toBe(1_000_000 + 2 * 3600);
+    expect(fixDayShift(null, 1_000_000)).toBeNull();
   });
 });
 

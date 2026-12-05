@@ -1,53 +1,39 @@
-import { useMemo, useState } from 'react';
-import { LiveMap } from './components/LiveMap.js';
-import { Sidebar } from './components/Sidebar.js';
-import { connectLive, useLiveData, type LiveSocket } from './hooks/useLiveData.js';
-import { useNow } from './hooks/useNow.js';
-import { filterGhosts } from './lib/ghosts.js';
-import { countByType, filterVehicles, liveRouteNumbers } from './lib/vehicles.js';
+import { connectLive, type LiveSocket } from './hooks/useLiveData.js';
+import type { Fetcher } from './hooks/useApi.js';
+import { useHashRoute } from './hooks/useHashRoute.js';
+import { LiveMapPage } from './pages/LiveMapPage.js';
+import { ReliabilityPage } from './pages/ReliabilityPage.js';
 
 interface Props {
   /** Tests pass a fake connection; the real app uses Socket.IO. */
   connect?: () => LiveSocket;
+  /** Tests pass a fake fetch; the real app uses the browser's. */
+  fetcher?: Fetcher;
 }
 
-export function App({ connect = connectLive }: Props) {
-  const { vehicles, alerts, ghosts, status } = useLiveData(connect);
-  const [route, setRoute] = useState<string | null>(null);
-  const now = useNow();
-
-  // useMemo: only recompute when the data or the chosen route changes,
-  // not on every one-second clock tick.
-  const all = useMemo(() => vehicles?.data ?? [], [vehicles]);
-  const shown = useMemo(() => filterVehicles(all, route), [all, route]);
-  const shownGhosts = useMemo(() => filterGhosts(ghosts?.ghosts ?? [], route), [ghosts, route]);
-  // A route whose only trip is a ghost has no live bus, but should still be pickable.
-  const routes = useMemo(
-    () => liveRouteNumbers([...all, ...(ghosts?.ghosts ?? [])]),
-    [all, ghosts],
-  );
-  const routeAlerts = useMemo(
-    () => (route ? (alerts?.data ?? []).filter((a) => a.routeIds.includes(route)) : []),
-    [alerts, route],
-  );
+/** The app shell: a top bar with the pages, and the page the URL asks for. */
+export function App({ connect = connectLive, fetcher }: Props) {
+  const page = useHashRoute();
 
   return (
-    <div className="layout">
-      <Sidebar
-        status={status}
-        dataAgeSeconds={vehicles ? now - vehicles.feedTimestamp : null}
-        routes={routes}
-        selectedRoute={route}
-        onSelectRoute={setRoute}
-        counts={countByType(shown)}
-        alerts={routeAlerts}
-        ghostReport={ghosts}
-        ghosts={shownGhosts}
-        now={now}
-      />
-      <main className="map-area">
-        <LiveMap vehicles={shown} ghosts={shownGhosts} route={route} now={now} />
-      </main>
+    <div className="app">
+      <nav className="topbar" aria-label="Main">
+        <a href="#/" className="topbar__brand">
+          TransitPulse YYC
+        </a>
+        <a href="#/" aria-current={page.name === 'map' ? 'page' : undefined}>
+          Live map
+        </a>
+        <a href="#/reliability" aria-current={page.name === 'reliability' ? 'page' : undefined}>
+          Reliability
+        </a>
+      </nav>
+      {/* Only the live map keeps a Socket.IO connection open. */}
+      {page.name === 'map' ? (
+        <LiveMapPage connect={connect} />
+      ) : (
+        <ReliabilityPage route={page.route} fetcher={fetcher} />
+      )}
     </div>
   );
 }

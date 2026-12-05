@@ -2,8 +2,10 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import type { HealthResponse, ServiceState } from '@transitpulse/shared';
 import { catalogRouter } from './api/catalogRoutes.js';
 import { liveRouter } from './api/liveRoutes.js';
+import { reliabilityRouter } from './api/reliabilityRoutes.js';
 import { BadRequestError } from './api/validate.js';
 import type { Catalog } from './gtfs/catalog.js';
+import type { Reliability } from './history/stats.js';
 import type { LiveStore } from './live/liveStore.js';
 
 /** A health check resolves if the service is reachable and throws if not. */
@@ -14,6 +16,7 @@ export interface AppDeps {
   healthChecks: Record<string, HealthCheck>;
   liveStore: LiveStore;
   catalog: Catalog;
+  reliability: Reliability;
   /** Injected in tests to control "now". */
   now?: () => number;
   /** Where to report unexpected errors (pino in production). */
@@ -54,6 +57,7 @@ export function createApp(deps: AppDeps): Express {
 
   app.use('/api', liveRouter(deps.liveStore, deps.now));
   app.use('/api', catalogRouter(deps.catalog));
+  app.use('/api', reliabilityRouter(deps.reliability, deps.now));
 
   // Unknown /api URLs get a JSON 404 (instead of Express' default HTML page).
   app.use('/api', (_req, res) => {
