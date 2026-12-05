@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import type {
   AlertsSnapshot,
   ClientToServerEvents,
+  GhostReport,
   ServerToClientEvents,
   VehiclesSnapshot,
 } from '@transitpulse/shared';
@@ -16,11 +17,13 @@ export const connectLive = (): LiveSocket => io({ transports: ['websocket', 'pol
 export interface LiveData {
   vehicles: VehiclesSnapshot | null;
   alerts: AlertsSnapshot | null;
+  /** The latest ghost bus check from the worker. */
+  ghosts: GhostReport | null;
   status: ConnectionStatus;
 }
 
 /**
- * Opens one Socket.IO connection and keeps the latest vehicles and alerts in state.
+ * Opens one Socket.IO connection and keeps the latest vehicles, alerts and ghosts in state.
  * The server pushes new data; this hook never has to ask for it.
  *
  * `connect` is a parameter so tests can pass in a fake socket.
@@ -28,6 +31,7 @@ export interface LiveData {
 export function useLiveData(connect: () => LiveSocket = connectLive): LiveData {
   const [vehicles, setVehicles] = useState<VehiclesSnapshot | null>(null);
   const [alerts, setAlerts] = useState<AlertsSnapshot | null>(null);
+  const [ghosts, setGhosts] = useState<GhostReport | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
 
   useEffect(() => {
@@ -38,11 +42,12 @@ export function useLiveData(connect: () => LiveSocket = connectLive): LiveData {
     socket.on('connect_error', () => setStatus('offline'));
     socket.on('vehicles', setVehicles);
     socket.on('alerts', setAlerts);
+    socket.on('ghosts', setGhosts);
     // Cleanup: close the connection when the component goes away.
     return () => {
       socket.disconnect();
     };
   }, [connect]);
 
-  return { vehicles, alerts, status };
+  return { vehicles, alerts, ghosts, status };
 }

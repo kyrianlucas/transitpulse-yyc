@@ -3,6 +3,7 @@ import { LiveMap } from './components/LiveMap.js';
 import { Sidebar } from './components/Sidebar.js';
 import { connectLive, useLiveData, type LiveSocket } from './hooks/useLiveData.js';
 import { useNow } from './hooks/useNow.js';
+import { filterGhosts } from './lib/ghosts.js';
 import { countByType, filterVehicles, liveRouteNumbers } from './lib/vehicles.js';
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
 }
 
 export function App({ connect = connectLive }: Props) {
-  const { vehicles, alerts, status } = useLiveData(connect);
+  const { vehicles, alerts, ghosts, status } = useLiveData(connect);
   const [route, setRoute] = useState<string | null>(null);
   const now = useNow();
 
@@ -19,7 +20,12 @@ export function App({ connect = connectLive }: Props) {
   // not on every one-second clock tick.
   const all = useMemo(() => vehicles?.data ?? [], [vehicles]);
   const shown = useMemo(() => filterVehicles(all, route), [all, route]);
-  const routes = useMemo(() => liveRouteNumbers(all), [all]);
+  const shownGhosts = useMemo(() => filterGhosts(ghosts?.ghosts ?? [], route), [ghosts, route]);
+  // A route whose only trip is a ghost has no live bus, but should still be pickable.
+  const routes = useMemo(
+    () => liveRouteNumbers([...all, ...(ghosts?.ghosts ?? [])]),
+    [all, ghosts],
+  );
   const routeAlerts = useMemo(
     () => (route ? (alerts?.data ?? []).filter((a) => a.routeIds.includes(route)) : []),
     [alerts, route],
@@ -35,9 +41,12 @@ export function App({ connect = connectLive }: Props) {
         onSelectRoute={setRoute}
         counts={countByType(shown)}
         alerts={routeAlerts}
+        ghostReport={ghosts}
+        ghosts={shownGhosts}
+        now={now}
       />
       <main className="map-area">
-        <LiveMap vehicles={shown} route={route} now={now} />
+        <LiveMap vehicles={shown} ghosts={shownGhosts} route={route} now={now} />
       </main>
     </div>
   );

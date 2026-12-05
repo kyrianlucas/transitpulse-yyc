@@ -43,6 +43,7 @@ export class VehicleEnricher {
         routeShortName: route?.routeShortName ?? null,
         routeType: route?.routeType ?? null,
         headsign: route?.headsign ?? null,
+        blockId: route?.blockId ?? null,
       };
     });
   }

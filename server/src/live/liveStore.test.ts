@@ -18,6 +18,7 @@ const snapshot: VehiclesSnapshot = {
       routeShortName: '3',
       routeType: 3,
       headsign: 'Downtown',
+      blockId: null,
     },
   ],
 };

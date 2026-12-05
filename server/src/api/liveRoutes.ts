@@ -53,5 +53,17 @@ export function liveRouter(store: LiveStore, now: () => number = Date.now): Rout
     res.set('Cache-Control', 'no-store').json(respond(snapshot, alerts));
   });
 
+  /** GET /api/ghosts?route=3: the latest ghost bus check. */
+  router.get('/ghosts', async (req, res) => {
+    const query = parseQuery(req, z.object({ route: routeParam.optional() }));
+    const report = await store.getGhosts();
+    if (!report) return void res.status(503).json(noData);
+
+    const ghosts = query.route
+      ? report.ghosts.filter((g) => g.routeShortName === query.route)
+      : report.ghosts;
+    res.set('Cache-Control', 'no-store').json({ ...report, ghosts });
+  });
+
   return router;
 }

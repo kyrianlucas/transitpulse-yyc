@@ -11,6 +11,7 @@
   --unknown: #6e7781;
   --ok: #1a7f37;
   --warn: #9a6700;
+  --ghost: #8250df;
 }
 
 html,
@@ -180,6 +181,64 @@ body,
 /* While zooming, Leaflet repositions every marker; animating that looks wrong. */
 .leaflet-zoom-anim .vehicle-icon {
   transition: none;
+}
+
+/* ---------- ghost buses ---------- */
+
+/* Hollow, dashed and see-through: "a bus should be here, but isn't". */
+.ghost-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ghost-icon span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px dashed var(--ghost);
+  background: rgb(255 255 255 / 75%);
+  color: var(--ghost);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.map--zoomed-out .ghost-icon span {
+  width: 10px;
+  height: 10px;
+  font-size: 0;
+}
+
+.ghosts__count {
+  margin: 0.25rem 0;
+}
+
+.ghosts__list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.ghosts__list li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid #eaeef2;
+}
+
+.ghosts__route {
+  min-width: 2.5rem;
+  padding: 0 0.3rem;
+  border: 2px dashed var(--ghost);
+  border-radius: 999px;
+  color: var(--ghost);
+  font-weight: 700;
+  text-align: center;
 }
 
 /* On phones the sidebar sits above the map; keep it from taking the whole screen. */

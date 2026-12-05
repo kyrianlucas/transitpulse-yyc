@@ -35,9 +35,14 @@ export async function startBroadcaster(options: {
   // instead of staring at an empty map for up to 30 seconds.
   io.on('connection', async (socket) => {
     try {
-      const [vehicles, alerts] = await Promise.all([store.getVehicles(), store.getAlerts()]);
+      const [vehicles, alerts, ghosts] = await Promise.all([
+        store.getVehicles(),
+        store.getAlerts(),
+        store.getGhosts(),
+      ]);
       if (vehicles) socket.emit('vehicles', vehicles);
       if (alerts) socket.emit('alerts', alerts);
+      if (ghosts) socket.emit('ghosts', ghosts);
     } catch (err) {
       onError(err);
     }
@@ -52,6 +57,9 @@ export async function startBroadcaster(options: {
       } else if (message.kind === 'alerts') {
         const snapshot = await store.getAlerts();
         if (snapshot) io.emit('alerts', snapshot);
+      } else if (message.kind === 'ghosts') {
+        const report = await store.getGhosts();
+        if (report) io.emit('ghosts', report);
       }
       // Trip updates are large (~1 MB) and only the server needs them (Phases 5-7).
     } catch (err) {

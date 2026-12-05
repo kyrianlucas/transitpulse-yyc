@@ -144,6 +144,7 @@ describe.skipIf(!url)('GTFS import and schedule queries (Postgres)', () => {
       routeShortName: '3',
       routeType: 3,
       headsign: 'Downtown',
+      blockId: null,
     });
     expect(routes.get('T4')?.routeType).toBe(0); // CTrain
     expect(routes.has('not-a-trip')).toBe(false);

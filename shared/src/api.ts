@@ -16,6 +16,8 @@ export interface LiveVehicle extends VehiclePosition {
   /** 0 = CTrain, 3 = bus. */
   routeType: number | null;
   headsign: string | null;
+  /** The chain of trips this bus runs back to back (GTFS block_id). */
+  blockId: string | null;
 }
 
 /** What the worker stores in Redis for each feed: the latest full copy. */

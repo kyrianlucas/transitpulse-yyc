@@ -13,6 +13,7 @@ const v = (id: string, route: string | null, routeType: number | null = 3): Live
   routeShortName: route,
   routeType,
   headsign: null,
+  blockId: null,
 });
 
 describe('filterVehicles', () => {

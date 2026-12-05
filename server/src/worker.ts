@@ -3,6 +3,7 @@ import pg from 'pg';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
+import { createGhostChecker } from './ghosts/checker.js';
 import { getRoutesForTrips } from './gtfs/schedule.js';
 import { VehicleEnricher } from './live/enrich.js';
 import { createUpdateHandler } from './live/handleUpdate.js';
@@ -28,7 +29,11 @@ const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1 });
 redis.on('error', (err) => log.warn({ err: err.message }, 'Redis error'));
 
 const enricher = new VehicleEnricher((tripIds) => getRoutesForTrips(pool, tripIds));
-const handleUpdate = createUpdateHandler(createLiveStore(redisKeyValue(redis)), enricher);
+const handleUpdate = createUpdateHandler(
+  createLiveStore(redisKeyValue(redis)),
+  enricher,
+  createGhostChecker({ db: pool }),
+);
 
 const poller = new FeedPoller({
   urls: {

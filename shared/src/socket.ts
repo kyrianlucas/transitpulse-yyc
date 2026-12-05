@@ -1,4 +1,5 @@
 import type { AlertsSnapshot, VehiclesSnapshot } from './api.js';
+import type { GhostReport } from './ghosts.js';
 
 /**
  * The messages that travel over the Socket.IO connection.
@@ -9,6 +10,8 @@ export interface ServerToClientEvents {
   /** The full set of live vehicles. Sent on connect and after every worker update. */
   vehicles: (snapshot: VehiclesSnapshot) => void;
   alerts: (snapshot: AlertsSnapshot) => void;
+  /** The latest ghost bus check, after every vehicle update. */
+  ghosts: (report: GhostReport) => void;
 }
 
 /** The browser doesn't send anything yet. */

@@ -38,6 +38,10 @@ export interface ScheduledTrip {
   routeShortName: string;
   headsign: string | null;
   directionId: number | null;
+  /** The chain of trips one bus runs back to back (GTFS block_id). */
+  blockId: string | null;
+  /** 0 = CTrain, 3 = bus. */
+  routeType: number;
   /** The service day this trip belongs to ("YYYY-MM-DD"). */
   serviceDate: string;
   /** Real start and end moments, as Unix seconds. */
@@ -51,6 +55,8 @@ interface TripRow {
   short_name: string;
   headsign: string | null;
   direction_id: number | null;
+  block_id: string | null;
+  route_type: number;
   start_secs: number;
   end_secs: number;
 }
@@ -62,6 +68,8 @@ function toScheduledTrip(row: TripRow, serviceDate: string, dayStart: number): S
     routeShortName: row.short_name,
     headsign: row.headsign,
     directionId: row.direction_id,
+    blockId: row.block_id,
+    routeType: row.route_type,
     serviceDate,
     startTime: dayStart + row.start_secs,
     endTime: dayStart + row.end_secs,
@@ -75,7 +83,8 @@ export async function getTripsForRoute(
   serviceDate: string,
 ): Promise<ScheduledTrip[]> {
   const { rows } = await db.query<TripRow>(
-    `SELECT t.trip_id, t.route_id, r.short_name, t.headsign, t.direction_id, s.start_secs, s.end_secs
+    `SELECT t.trip_id, t.route_id, r.short_name, r.route_type, t.headsign, t.direction_id,
+            t.block_id, s.start_secs, s.end_secs
      FROM gtfs_trips t
      JOIN gtfs_routes r ON r.route_id = t.route_id
      JOIN gtfs_trip_spans s ON s.trip_id = t.trip_id
@@ -106,7 +115,8 @@ export async function getTripsActiveAt(
     const dayStart = serviceDayStart(serviceDate, timeZone);
     const secondsIntoDay = epochSeconds - dayStart;
     const { rows } = await db.query<TripRow>(
-      `SELECT t.trip_id, t.route_id, r.short_name, t.headsign, t.direction_id, s.start_secs, s.end_secs
+      `SELECT t.trip_id, t.route_id, r.short_name, r.route_type, t.headsign, t.direction_id,
+              t.block_id, s.start_secs, s.end_secs
        FROM gtfs_trip_spans s
        JOIN gtfs_trips t ON t.trip_id = s.trip_id
        JOIN gtfs_routes r ON r.route_id = t.route_id
@@ -125,6 +135,7 @@ export interface TripRoute {
   /** 0 = CTrain, 3 = bus. */
   routeType: number;
   headsign: string | null;
+  blockId: string | null;
 }
 
 /**
@@ -142,8 +153,9 @@ export async function getRoutesForTrips(
     short_name: string;
     route_type: number;
     headsign: string | null;
+    block_id: string | null;
   }>(
-    `SELECT t.trip_id, t.route_id, r.short_name, r.route_type, t.headsign
+    `SELECT t.trip_id, t.route_id, r.short_name, r.route_type, t.headsign, t.block_id
      FROM gtfs_trips t JOIN gtfs_routes r ON r.route_id = t.route_id
      WHERE t.trip_id = ANY($1::text[])`,
     [tripIds],
@@ -156,6 +168,7 @@ export async function getRoutesForTrips(
         routeShortName: r.short_name,
         routeType: r.route_type,
         headsign: r.headsign,
+        blockId: r.block_id,
       },
     ]),
   );

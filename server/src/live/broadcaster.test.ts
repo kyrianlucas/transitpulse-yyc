@@ -34,6 +34,7 @@ const snapshot = (feedTimestamp: number, count: number): VehiclesSnapshot => ({
     routeShortName: '3',
     routeType: 3,
     headsign: null,
+    blockId: null,
   })),
 });
 
@@ -110,6 +111,27 @@ describe('startBroadcaster', () => {
 
     expect((await gotA).data).toHaveLength(5);
     expect((await gotB).feedTimestamp).toBe(2000);
+  });
+
+  it('pushes a new ghost report when the worker publishes one', async () => {
+    const { store, pubsub, newClient } = await setup();
+    const client = newClient();
+    await connected(client);
+
+    await store.saveGhosts({
+      checkedAt: 3000,
+      scheduled: 10,
+      tracked: 9,
+      covered: 0,
+      canceled: 0,
+      pending: 0,
+      finishedEarly: 0,
+      ghosts: [],
+    });
+    const got = new Promise<{ checkedAt: number }>((resolve) => client.once('ghosts', resolve));
+    pubsub.publish(LIVE_UPDATES_CHANNEL, JSON.stringify({ kind: 'ghosts', feedTimestamp: 3000 }));
+
+    expect((await got).checkedAt).toBe(3000);
   });
 
   it('ignores trip-update announcements (too big to send to browsers)', async () => {

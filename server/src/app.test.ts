@@ -22,6 +22,7 @@ const bus = (vehicleId: string, route: string, routeType = 3): LiveVehicle => ({
   routeShortName: route,
   routeType,
   headsign: null,
+  blockId: null,
 });
 
 const STOP: StopSummary = {
@@ -155,6 +156,44 @@ describe('GET /api/alerts', () => {
     const res = await request(app).get('/api/alerts?route=201');
 
     expect(res.body.data.map((a: { id: string }) => a.id)).toEqual(['A2']);
+  });
+});
+
+describe('GET /api/ghosts', () => {
+  it('returns the latest ghost check, optionally for one route', async () => {
+    const { app, liveStore } = makeApp();
+    const ghost = (tripId: string, route: string) => ({
+      tripId,
+      routeShortName: route,
+      headsign: null,
+      startTime: 1000,
+      endTime: 3000,
+      missingSince: 1500,
+      expectedLat: 51,
+      expectedLon: -114,
+    });
+    await liveStore.saveGhosts({
+      checkedAt: 1970,
+      scheduled: 280,
+      tracked: 270,
+      covered: 5,
+      canceled: 1,
+      pending: 2,
+      finishedEarly: 0,
+      ghosts: [ghost('G1', '6'), ghost('G2', '302')],
+    });
+
+    const all = await request(app).get('/api/ghosts');
+    expect(all.body).toMatchObject({ scheduled: 280, tracked: 270 });
+    expect(all.body.ghosts).toHaveLength(2);
+
+    const one = await request(app).get('/api/ghosts?route=302');
+    expect(one.body.ghosts.map((g: { tripId: string }) => g.tripId)).toEqual(['G2']);
+  });
+
+  it('says the worker is not running when there is no ghost check yet', async () => {
+    const { app } = makeApp();
+    expect((await request(app).get('/api/ghosts')).status).toBe(503);
   });
 });
 

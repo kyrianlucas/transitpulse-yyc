@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { AlertsSnapshot, LiveVehicle, VehiclesSnapshot } from '@transitpulse/shared';
+import type {
+  AlertsSnapshot,
+  GhostReport,
+  GhostTrip,
+  LiveVehicle,
+  VehiclesSnapshot,
+} from '@transitpulse/shared';
 import { App } from './App.js';
 import { fakeSocket } from './test/fakeSocket.js';
 
@@ -11,12 +17,19 @@ import { fakeSocket } from './test/fakeSocket.js';
  * just lists the vehicles it was given. Everything else runs for real.
  */
 vi.mock('./components/LiveMap.js', () => ({
-  LiveMap: ({ vehicles }: { vehicles: LiveVehicle[] }) => (
-    <ul aria-label="map">
-      {vehicles.map((v) => (
-        <li key={v.vehicleId}>{v.vehicleId}</li>
-      ))}
-    </ul>
+  LiveMap: ({ vehicles, ghosts }: { vehicles: LiveVehicle[]; ghosts: GhostTrip[] }) => (
+    <>
+      <ul aria-label="map">
+        {vehicles.map((v) => (
+          <li key={v.vehicleId}>{v.vehicleId}</li>
+        ))}
+      </ul>
+      <ul aria-label="ghosts on map">
+        {ghosts.map((g) => (
+          <li key={g.tripId}>{g.tripId}</li>
+        ))}
+      </ul>
+    </>
   ),
 }));
 
@@ -31,6 +44,7 @@ const bus = (vehicleId: string, route: string): LiveVehicle => ({
   routeShortName: route,
   routeType: 3,
   headsign: null,
+  blockId: null,
 });
 
 const snapshot = (data: LiveVehicle[]): VehiclesSnapshot => ({
@@ -104,6 +118,53 @@ describe('App', () => {
     expect(mapItems().map((li) => li.textContent)).toEqual(['a', 'c']);
     expect(screen.getByText('Route 3 detour')).toBeTruthy();
     expect(screen.queryByText('Route 4 stop closed')).toBeNull();
+  });
+
+  it('lists ghost buses and puts them on the map, filtered by route', async () => {
+    const server = fakeSocket();
+    render(<App connect={server.connect} />);
+    expect(screen.getByText(/Waiting for the first ghost check/)).toBeTruthy();
+
+    const now = Math.floor(Date.now() / 1000);
+    const ghost = (tripId: string, route: string, headsign: string): GhostTrip => ({
+      tripId,
+      routeShortName: route,
+      headsign,
+      startTime: now - 900,
+      endTime: now + 900,
+      missingSince: now - 420,
+      expectedLat: 51,
+      expectedLon: -114,
+    });
+    const report: GhostReport = {
+      checkedAt: now,
+      scheduled: 300,
+      tracked: 290,
+      covered: 5,
+      canceled: 1,
+      pending: 2,
+      finishedEarly: 0,
+      ghosts: [ghost('G1', '3', 'Sandstone'), ghost('G2', '72', 'Circle Route')],
+    };
+    act(() => {
+      server.serverSends('vehicles', snapshot([bus('a', '3')]));
+      server.serverSends('ghosts', report);
+    });
+
+    const ghostSection = screen.getByRole('region', { name: 'Ghost buses' });
+    expect(ghostSection.textContent).toMatch(/2 trips have no bus right now/);
+    expect(ghostSection.textContent).toMatch(/missing 7 min/);
+    expect(ghostSection.textContent).toMatch(/Of 300 buses due now: 290 tracked/);
+    const ghostPins = () => screen.getByLabelText('ghosts on map').querySelectorAll('li');
+    expect(ghostPins()).toHaveLength(2);
+
+    // Route 72 only has a ghost, no live bus, but can still be picked.
+    await userEvent.selectOptions(screen.getByLabelText('Route'), '72');
+
+    expect(screen.getByRole('region', { name: 'Ghost buses' }).textContent).toMatch(
+      /1 trip has no bus right now.*Circle Route/,
+    );
+    expect([...ghostPins()].map((li) => li.textContent)).toEqual(['G2']);
   });
 
   it('shows "Offline" when the connection drops', () => {

@@ -2,8 +2,14 @@ import { useEffect } from 'react';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import { latLngBounds } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { DATA_ATTRIBUTION, DATA_LICENCE_URL, type LiveVehicle } from '@transitpulse/shared';
+import {
+  DATA_ATTRIBUTION,
+  DATA_LICENCE_URL,
+  type GhostTrip,
+  type LiveVehicle,
+} from '@transitpulse/shared';
 import { formatAge } from '../lib/vehicles.js';
+import { GhostMarker } from './GhostMarker.js';
 import { VehicleMarker } from './VehicleMarker.js';
 
 const CALGARY_CENTER: [number, number] = [51.045, -114.07];
@@ -57,11 +63,12 @@ function ZoomClass({ vehicleCount }: { vehicleCount: number }) {
 
 interface Props {
   vehicles: LiveVehicle[];
+  ghosts: GhostTrip[];
   route: string | null;
   now: number;
 }
 
-export function LiveMap({ vehicles, route, now }: Props) {
+export function LiveMap({ vehicles, ghosts, route, now }: Props) {
   return (
     <MapContainer center={CALGARY_CENTER} zoom={11} className="map">
       <TileLayer
@@ -73,6 +80,9 @@ export function LiveMap({ vehicles, route, now }: Props) {
       <FitToRoute route={route} vehicles={vehicles} />
       {vehicles.map((v) => (
         <VehicleMarker key={v.vehicleId} vehicle={v} ageLabel={formatAge(now - v.timestamp)} />
+      ))}
+      {ghosts.map((g) => (
+        <GhostMarker key={g.tripId} ghost={g} now={now} />
       ))}
     </MapContainer>
   );

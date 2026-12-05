@@ -18,6 +18,7 @@ const ROUTE_3: TripRoute = {
   routeShortName: '3',
   routeType: 3,
   headsign: 'Downtown',
+  blockId: 'B1',
 };
 
 function fakeLookup(known: Record<string, TripRoute>) {

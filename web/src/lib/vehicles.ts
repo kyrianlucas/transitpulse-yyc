@@ -22,7 +22,7 @@ export function formatAge(seconds: number): string {
 }
 
 /** Route numbers present in the live data, sorted 1, 2, 3 ... 201 (for the filter list). */
-export function liveRouteNumbers(vehicles: LiveVehicle[]): string[] {
+export function liveRouteNumbers(vehicles: readonly { routeShortName: string | null }[]): string[] {
   const routes = new Set(vehicles.flatMap((v) => (v.routeShortName ? [v.routeShortName] : [])));
   return [...routes].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 }

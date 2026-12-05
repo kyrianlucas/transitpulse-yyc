@@ -1,5 +1,6 @@
-import type { ServiceAlert } from '@transitpulse/shared';
+import type { GhostReport, GhostTrip, ServiceAlert } from '@transitpulse/shared';
 import type { ConnectionStatus } from '../hooks/useLiveData.js';
+import { formatClock, formatMissing } from '../lib/ghosts.js';
 import { formatAge } from '../lib/vehicles.js';
 
 interface Props {
@@ -11,6 +12,11 @@ interface Props {
   onSelectRoute: (route: string | null) => void;
   counts: { buses: number; trains: number; unknown: number };
   alerts: ServiceAlert[];
+  /** The whole latest ghost check (for the city-wide numbers), or null before the first one. */
+  ghostReport: GhostReport | null;
+  /** Ghosts to list: all of them, or the chosen route's. */
+  ghosts: GhostTrip[];
+  now: number;
 }
 
 const STATUS_TEXT: Record<ConnectionStatus, string> = {
@@ -21,6 +27,7 @@ const STATUS_TEXT: Record<ConnectionStatus, string> = {
 
 export function Sidebar(props: Props) {
   const { status, dataAgeSeconds, routes, selectedRoute, onSelectRoute, counts, alerts } = props;
+  const { ghostReport, ghosts, now } = props;
   const total = counts.buses + counts.trains + counts.unknown;
 
   return (
@@ -80,6 +87,61 @@ export function Sidebar(props: Props) {
           )}
         </section>
       )}
+
+      <GhostSection report={ghostReport} ghosts={ghosts} route={selectedRoute} now={now} />
     </aside>
+  );
+}
+
+/** Most ghosts we list by name; the rest are counted. */
+const MAX_LISTED = 10;
+
+function GhostSection(props: {
+  report: GhostReport | null;
+  ghosts: GhostTrip[];
+  route: string | null;
+  now: number;
+}) {
+  const { report, ghosts, route, now } = props;
+  return (
+    <section aria-label="Ghost buses" className="ghosts">
+      <h2>{route ? `Ghost buses on route ${route}` : 'Ghost buses'}</h2>
+      {!report ? (
+        <p className="note">Waiting for the first ghost check…</p>
+      ) : (
+        <>
+          <p className="ghosts__count">
+            <strong>{ghosts.length}</strong> {ghosts.length === 1 ? 'trip has' : 'trips have'} no
+            bus right now
+          </p>
+          {ghosts.length > 0 && (
+            <ul className="ghosts__list">
+              {ghosts.slice(0, MAX_LISTED).map((g) => (
+                <li key={g.tripId}>
+                  <span className="ghosts__route">{g.routeShortName}</span>
+                  <span>
+                    {g.headsign ?? 'Unknown destination'}
+                    <small>
+                      {' '}
+                      · due {formatClock(g.startTime)} · {formatMissing(g.missingSince, now)}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {ghosts.length > MAX_LISTED && (
+            <p className="note">…and {ghosts.length - MAX_LISTED} more.</p>
+          )}
+          {!route && (
+            <p className="note">
+              Of {report.scheduled} buses due now: {report.tracked} tracked, {report.covered} still
+              on their previous trip, {report.pending} briefly missing, {report.canceled} cancelled
+              {report.finishedEarly > 0 && <>, {report.finishedEarly} finishing early</>}.
+            </p>
+          )}
+        </>
+      )}
+    </section>
   );
 }
