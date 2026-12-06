@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import {
   DATA_ATTRIBUTION,
   DATA_LICENCE_URL,
@@ -9,7 +9,8 @@ import {
   type RouteReliability,
 } from '@transitpulse/shared';
 import { ReliabilityHeatmap } from '../components/ReliabilityHeatmap.js';
-import { useApi, type ApiState, type Fetcher } from '../hooks/useApi.js';
+import { ShowState } from '../components/ShowState.js';
+import { useApi, type Fetcher } from '../hooks/useApi.js';
 import { formatPct, isReliable, MIN_ARRIVALS } from '../lib/reliability.js';
 
 const PERIODS = [7, 28, 90] as const;
@@ -70,19 +71,6 @@ export function ReliabilityPage({ route, fetcher }: Props) {
   );
 }
 
-/** Shows "Loading…" or the error, and the content once the data is here. */
-function Loading<T>({ state, children }: { state: ApiState<T>; children: (data: T) => ReactNode }) {
-  if (state.status === 'loading') return <p className="note">Loading…</p>;
-  if (state.status === 'error') {
-    return (
-      <p className="error" role="alert">
-        Could not load reliability: {state.message}
-      </p>
-    );
-  }
-  return <>{children(state.data)}</>;
-}
-
 type SortBy = 'route' | 'worst';
 
 function RouteList({ days, fetcher }: { days: number; fetcher?: Fetcher }) {
@@ -90,7 +78,7 @@ function RouteList({ days, fetcher }: { days: number; fetcher?: Fetcher }) {
   const [sortBy, setSortBy] = useState<SortBy>('worst');
 
   return (
-    <Loading state={state}>
+    <ShowState state={state}>
       {(data) =>
         data.routes.length === 0 ? (
           <p className="note">
@@ -101,7 +89,7 @@ function RouteList({ days, fetcher }: { days: number; fetcher?: Fetcher }) {
           <RouteTable routes={data.routes} sortBy={sortBy} onSortBy={setSortBy} />
         )
       }
-    </Loading>
+    </ShowState>
   );
 }
 
@@ -169,7 +157,7 @@ function RouteDetail({ route, days, fetcher }: { route: string; days: number; fe
   const state = useApi<RouteReliability>(`/api/reliability/${route}?days=${days}`, fetcher);
 
   return (
-    <Loading state={state}>
+    <ShowState state={state}>
       {(data) => {
         const s = data.overall;
         return (
@@ -208,6 +196,6 @@ function RouteDetail({ route, days, fetcher }: { route: string; days: number; fe
           </>
         );
       }}
-    </Loading>
+    </ShowState>
   );
 }

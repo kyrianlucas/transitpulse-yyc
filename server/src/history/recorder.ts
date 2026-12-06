@@ -1,6 +1,5 @@
 import { ROUTE_TYPE, type TripUpdate } from '@transitpulse/shared';
-import { getActiveServiceIds, type Db, type ScheduledTrip } from '../gtfs/schedule.js';
-import { localDate, previousDate, serviceDayStart } from '../gtfs/time.js';
+import { createServiceDays, type Db, type ScheduledTrip } from '../gtfs/schedule.js';
 
 /*
  * Writes down what happened, so we can add it up later (see stats.ts).
@@ -54,17 +53,7 @@ export function arrivingStops(updates: TripUpdate[], feedTime: number): ArrivalC
 }
 
 export function createHistoryRecorder(db: Db) {
-  // Which services run on a date only changes with a new timetable; cache it per date.
-  const servicesCache = new Map<string, Promise<string[]>>();
-  const servicesOn = (date: string) => {
-    let ids = servicesCache.get(date);
-    if (!ids) {
-      ids = getActiveServiceIds(db, date);
-      servicesCache.set(date, ids);
-      if (servicesCache.size > 7) servicesCache.delete(servicesCache.keys().next().value!);
-    }
-    return ids;
-  };
+  const serviceDays = createServiceDays(db);
 
   return {
     /** Save arrivals from one trip-updates feed. Returns how many rows were written. */
@@ -75,12 +64,7 @@ export function createHistoryRecorder(db: Db) {
       // A trip running now belongs to today's service day or, after midnight,
       // yesterday's. We offer the database both; the scheduled time that is
       // within 2 hours of the prediction picks the right one (they are 24 h apart).
-      const today = localDate(feedTime * 1000);
-      const yesterday = previousDate(today);
-      const [todayServices, yesterdayServices] = await Promise.all([
-        servicesOn(today),
-        servicesOn(yesterday),
-      ]);
+      const [yesterday, today] = await serviceDays(feedTime);
 
       const result = await db.query(
         `INSERT INTO stop_arrivals (service_date, trip_id, stop_sequence, stop_id, route_short_name,
@@ -104,12 +88,12 @@ export function createHistoryRecorder(db: Db) {
           stops.map((s) => s.stopSequence),
           stops.map((s) => s.predicted),
           feedTime,
-          today,
-          serviceDayStart(today),
-          todayServices,
-          yesterday,
-          serviceDayStart(yesterday),
-          yesterdayServices,
+          today.date,
+          today.dayStart,
+          today.serviceIds,
+          yesterday.date,
+          yesterday.dayStart,
+          yesterday.serviceIds,
           MAX_BELIEVABLE_DELAY_SECONDS,
         ],
       );

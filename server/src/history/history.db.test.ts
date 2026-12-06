@@ -236,6 +236,21 @@ describe.skipIf(!TEST_DATABASE_URL)('reliability history (Postgres)', () => {
       expect(tooShort.routes).toEqual([]);
     });
 
+    it('gives routes their numbers at one hour, on weekdays or weekends', async () => {
+      await seed();
+      const reliability = createReliability(pool);
+
+      const weekday8am = await reliability.atHour(['3', '72', '999'], 8, 'weekday', 28, NOW);
+      expect(weekday8am.map((r) => [r.route, r.stats.arrivals, r.stats.onTimePct])).toEqual([
+        ['3', 4, 50],
+        ['72', 0, null], // route 72's history is at 9 a.m.
+        ['999', 0, null], // no history at all
+      ]);
+
+      const weekend8am = await reliability.atHour(['3'], 8, 'weekend', 28, NOW);
+      expect(weekend8am[0]?.stats.arrivals).toBe(0); // all of it was on a Wednesday
+    });
+
     it('returns empty numbers for a route with no history', async () => {
       const route = await createReliability(pool).forRoute('999', 28, NOW);
       expect(route.overall).toMatchObject({ arrivals: 0, onTimePct: null, avgDelaySeconds: null });

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { AlertsSnapshot, LiveVehicle, RouteSummary, StopSummary } from '@transitpulse/shared';
 import { createApp, type AppDeps } from './app.js';
+import type { StopArrivals } from './arrivals/service.js';
 import type { Catalog } from './gtfs/catalog.js';
 import type { Reliability } from './history/stats.js';
 import { memoryKeyValue } from './live/keyValue.js';
@@ -55,6 +56,7 @@ const EMPTY_STATS = {
 };
 
 const fakeReliability: Reliability = {
+  atHour: async () => [],
   overview: async (days, now) => ({
     days,
     from: now - days * 86_400,
@@ -71,6 +73,28 @@ const fakeReliability: Reliability = {
   }),
 };
 
+const fakeArrivals: StopArrivals = {
+  forStop: async (stopId, limit = 10) =>
+    stopId === '1700'
+      ? {
+          stop: STOP,
+          now: NOW_SECONDS,
+          predictionsFeedTimestamp: 1970,
+          arrivals: Array.from({ length: limit }, (_, i) => ({
+            tripId: `T${i}`,
+            routeShortName: '3',
+            headsign: null,
+            scheduledAt: NOW_SECONDS + i * 600,
+            expectedAt: NOW_SECONDS + i * 600,
+            delaySeconds: null,
+            status: 'scheduled' as const,
+            noBusTracked: false,
+          })),
+          reliability: { hour: 8, dayType: 'weekday' as const, days: 28, routes: [] },
+        }
+      : null,
+};
+
 function makeApp(overrides: Partial<AppDeps> = {}) {
   const liveStore = createLiveStore(memoryKeyValue().store);
   const app = createApp({
@@ -78,6 +102,7 @@ function makeApp(overrides: Partial<AppDeps> = {}) {
     liveStore,
     catalog: fakeCatalog,
     reliability: fakeReliability,
+    stopArrivals: fakeArrivals,
     now: () => NOW_SECONDS * 1000,
     ...overrides,
   });
@@ -272,6 +297,23 @@ describe('reliability endpoints', () => {
 
     expect((await request(app).get('/api/reliability/3?days=999')).status).toBe(400);
     expect((await request(app).get('/api/reliability/3;drop')).status).toBe(400);
+  });
+});
+
+describe('GET /api/stops/:stopId/arrivals', () => {
+  it('returns the next arrivals, never cached, with a limit', async () => {
+    const { app } = makeApp();
+    const res = await request(app).get('/api/stops/1700/arrivals?limit=3');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body.arrivals).toHaveLength(3);
+  });
+
+  it('returns 404 for an unknown stop and 400 for bad input', async () => {
+    const { app } = makeApp();
+    expect((await request(app).get('/api/stops/9999/arrivals')).status).toBe(404);
+    expect((await request(app).get('/api/stops/1700/arrivals?limit=500')).status).toBe(400);
+    expect((await request(app).get('/api/stops/a%20b/arrivals')).status).toBe(400);
   });
 });
 

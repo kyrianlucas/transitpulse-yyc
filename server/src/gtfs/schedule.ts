@@ -32,6 +32,46 @@ export async function getActiveServiceIds(db: Db, date: string): Promise<string[
   return rows.map((r) => r.service_id).sort();
 }
 
+export interface ServiceDay {
+  /** "YYYY-MM-DD" */
+  date: string;
+  /** Unix seconds of "00:00:00" in GTFS time on that date (noon minus 12 h). */
+  dayStart: number;
+  /** The services (timetables) that run on that date. */
+  serviceIds: string[];
+}
+
+/**
+ * The service days that can have trips running at a moment: yesterday's (for
+ * trips after midnight, like "25:10:00") and today's.
+ * Which services run on a date only changes with a new timetable, so the
+ * answers are cached for a few days.
+ */
+export function createServiceDays(db: Db, timeZone: string = CALGARY_TZ) {
+  const cache = new Map<string, Promise<string[]>>();
+  const servicesOn = (date: string) => {
+    let ids = cache.get(date);
+    if (!ids) {
+      ids = getActiveServiceIds(db, date);
+      // A failed query must not stay cached forever.
+      ids.catch(() => cache.delete(date));
+      cache.set(date, ids);
+      if (cache.size > 7) cache.delete(cache.keys().next().value!);
+    }
+    return ids;
+  };
+
+  return async (epochSeconds: number): Promise<[ServiceDay, ServiceDay]> => {
+    const today = localDate(epochSeconds * 1000, timeZone);
+    const yesterday = previousDate(today);
+    const [y, t] = await Promise.all([servicesOn(yesterday), servicesOn(today)]);
+    return [
+      { date: yesterday, dayStart: serviceDayStart(yesterday, timeZone), serviceIds: y },
+      { date: today, dayStart: serviceDayStart(today, timeZone), serviceIds: t },
+    ];
+  };
+}
+
 export interface ScheduledTrip {
   tripId: string;
   routeId: string;
@@ -172,4 +212,62 @@ export async function getRoutesForTrips(
       },
     ]),
   );
+}
+
+export interface ScheduledDeparture {
+  tripId: string;
+  stopSequence: number;
+  routeShortName: string;
+  routeType: number;
+  headsign: string | null;
+  /** Timetable departure from the stop (Unix seconds). */
+  departsAt: number;
+}
+
+/**
+ * What the timetable says leaves a stop between two moments.
+ *
+ * Trips that END at this stop are left out: you can't board a bus that is
+ * finishing its trip here.
+ */
+export async function getScheduledDepartures(
+  db: Db,
+  stopId: string,
+  serviceDays: ServiceDay[],
+  fromSeconds: number,
+  toSeconds: number,
+): Promise<ScheduledDeparture[]> {
+  const results: ScheduledDeparture[] = [];
+  for (const day of serviceDays) {
+    const { rows } = await db.query<{
+      trip_id: string;
+      stop_sequence: number;
+      departure_secs: number;
+      short_name: string;
+      route_type: number;
+      headsign: string | null;
+    }>(
+      `SELECT st.trip_id, st.stop_sequence, st.departure_secs, r.short_name, r.route_type, t.headsign
+       FROM gtfs_stop_times st
+       JOIN gtfs_trips t ON t.trip_id = st.trip_id
+       JOIN gtfs_routes r ON r.route_id = t.route_id
+       WHERE st.stop_id = $1
+         AND st.departure_secs BETWEEN $2 AND $3
+         AND t.service_id = ANY($4::text[])
+         AND EXISTS (SELECT 1 FROM gtfs_stop_times n
+                     WHERE n.trip_id = st.trip_id AND n.stop_sequence > st.stop_sequence)`,
+      [stopId, fromSeconds - day.dayStart, toSeconds - day.dayStart, day.serviceIds],
+    );
+    for (const r of rows) {
+      results.push({
+        tripId: r.trip_id,
+        stopSequence: r.stop_sequence,
+        routeShortName: r.short_name,
+        routeType: r.route_type,
+        headsign: r.headsign,
+        departsAt: day.dayStart + r.departure_secs,
+      });
+    }
+  }
+  return results.sort((a, b) => a.departsAt - b.departsAt);
 }

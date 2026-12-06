@@ -5,6 +5,7 @@ import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { Server } from 'socket.io';
 import { createApp } from './app.js';
+import { createStopArrivals } from './arrivals/service.js';
 import { loadConfig } from './config.js';
 import { createCatalog } from './gtfs/catalog.js';
 import { createReliability } from './history/stats.js';
@@ -28,10 +29,14 @@ const liveStore = createLiveStore(redisKeyValue(redis));
 /** If the newest vehicle data is older than this, the worker is probably stuck. */
 const MAX_LIVE_AGE_SECONDS = 180;
 
+const catalog = createCatalog(pool);
+const reliability = createReliability(pool);
+
 const app = createApp({
   liveStore,
-  catalog: createCatalog(pool),
-  reliability: createReliability(pool),
+  catalog,
+  reliability,
+  stopArrivals: createStopArrivals({ db: pool, liveStore, catalog, reliability }),
   logError: (err) => log.error({ err }, 'Request failed'),
   healthChecks: {
     postgres: () => pool.query('SELECT 1'),

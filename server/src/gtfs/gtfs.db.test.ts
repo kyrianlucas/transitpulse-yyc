@@ -9,7 +9,9 @@ import { createTestDb, TEST_DATABASE_URL as url } from '../db/testDb.js';
 import { createCatalog } from './catalog.js';
 import { importGtfsZip } from './importer.js';
 import {
+  createServiceDays,
   getActiveServiceIds,
+  getScheduledDepartures,
   getRoutesForTrips,
   getTripsActiveAt,
   getTripsForRoute,
@@ -136,6 +138,31 @@ describe.skipIf(!url)('GTFS import and schedule queries (Postgres)', () => {
     });
     expect(routes.get('T4')?.routeType).toBe(0); // CTrain
     expect(routes.has('not-a-trip')).toBe(false);
+  });
+
+  it("lists a stop's departures, including after-midnight trips from yesterday's service", async () => {
+    const serviceDays = createServiceDays(pool);
+    const departures = async (stopId: string, fromUtc: string, toUtc: string) => {
+      const from = Date.parse(fromUtc) / 1000;
+      const to = Date.parse(toUtc) / 1000;
+      const days = await serviceDays(from);
+      return (await getScheduledDepartures(pool, stopId, days, from, to)).map((d) => [
+        d.tripId,
+        d.routeShortName,
+        d.departsAt,
+      ]);
+    };
+
+    // Thursday Dec 3, 7:30-9:00 a.m. Calgary (13:30-15:00 UTC): T1 leaves S1 at 8:00.
+    expect(await departures('S1', '2026-12-03T13:30:00Z', '2026-12-03T15:00:00Z')).toEqual([
+      ['T1', '3', serviceDayStart('2026-12-03') + 8 * 3600],
+    ]);
+    // S2 is the last stop of T1: nobody can board there, so it's not a departure.
+    expect(await departures('S2', '2026-12-03T13:30:00Z', '2026-12-03T15:00:00Z')).toEqual([]);
+    // Friday Dec 4, 1:00-1:30 a.m.: T2 ("25:10:00" on Thursday's service) leaves S1.
+    expect(await departures('S1', '2026-12-04T07:00:00Z', '2026-12-04T07:30:00Z')).toEqual([
+      ['T2', '3', serviceDayStart('2026-12-03') + 25 * 3600 + 10 * 60],
+    ]);
   });
 
   it('lists each route number once, sorted numerically', async () => {

@@ -85,3 +85,19 @@ export function previousDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
+
+/** The hour (0-23) and day of week (0 = Sunday) in Calgary at a given moment. */
+export function localHourAndDay(
+  epochMs: number,
+  timeZone: string = CALGARY_TZ,
+): { hour: number; dayOfWeek: number } {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: 'numeric',
+    hourCycle: 'h23',
+    weekday: 'short',
+  }).formatToParts(new Date(epochMs));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return { hour: Number(get('hour')), dayOfWeek: days.indexOf(get('weekday')) };
+}

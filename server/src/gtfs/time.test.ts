@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatGtfsTime,
   localDate,
+  localHourAndDay,
   parseGtfsDate,
   parseGtfsTime,
   previousDate,
@@ -88,5 +89,14 @@ describe('previousDate', () => {
     expect(previousDate('2026-12-03')).toBe('2026-12-02');
     expect(previousDate('2027-01-01')).toBe('2026-12-31');
     expect(previousDate('2028-03-01')).toBe('2028-02-29');
+  });
+});
+
+describe('localHourAndDay', () => {
+  it('gives Calgary hour and weekday, even when UTC is already the next day', () => {
+    // Sat Dec 5, 2026 9:30 p.m. in Calgary = Sun 03:30 UTC.
+    expect(localHourAndDay(Date.parse('2026-12-06T03:30:00Z'))).toEqual({ hour: 21, dayOfWeek: 6 });
+    // Just after midnight: hour 0, not 24.
+    expect(localHourAndDay(Date.parse('2026-12-07T06:05:00Z'))).toEqual({ hour: 0, dayOfWeek: 1 });
   });
 });

@@ -5,6 +5,7 @@ export * from './api.js';
 export * from './socket.js';
 export * from './ghosts.js';
 export * from './reliability.js';
+export * from './arrivals.js';
 
 /** Required by the Open Government Licence – City of Calgary (section 4). Show it wherever data appears. */
 export const DATA_ATTRIBUTION =

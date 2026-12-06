@@ -3,6 +3,7 @@ import {
   type ReliabilityCell,
   type ReliabilityOverview,
   type ReliabilityStats,
+  type RouteHourReliability,
   type RouteReliability,
 } from '@transitpulse/shared';
 import type { Db } from '../gtfs/schedule.js';
@@ -45,13 +46,25 @@ export function toStats(c: Counts): ReliabilityStats {
 }
 
 /**
- * Count both history tables for a period, grouped either per route (the overview)
- * or per route, day of week and hour plus a route total (one route's page).
+ * Count both history tables for a period, grouped
+ *  - perRoute:  per route (the overview),
+ *  - routeGrid: per route, day of week and hour, plus a route total (one route's page),
+ *  - atHour:    per route, for some routes at one hour on some days of the week
+ *               ("my stop": how do these routes do at 9 p.m. on weekdays?).
  * `GROUPING SETS` lets one query return the per-hour rows AND the total:
  * the total is the row where dow and hour are NULL.
  */
-function statsQuery(mode: 'perRoute' | 'routeGrid') {
-  const routeFilter = mode === 'routeGrid' ? ' AND route_short_name = $3' : '';
+function statsQuery(mode: 'perRoute' | 'routeGrid' | 'atHour') {
+  const local = (timeCol: string) => `(${timeCol} AT TIME ZONE '${CALGARY_TZ}')`;
+  const filters: Record<typeof mode, (timeCol: string) => string> = {
+    perRoute: () => '',
+    routeGrid: () => ' AND route_short_name = $3',
+    atHour: (timeCol) =>
+      ` AND route_short_name = ANY($3::text[])` +
+      ` AND extract(hour FROM ${local(timeCol)}) = $4` +
+      ` AND extract(dow FROM ${local(timeCol)}) = ANY($5::int[])`,
+  };
+  const routeFilter = filters[mode];
   const groupBy = mode === 'routeGrid' ? 'GROUPING SETS ((route, dow, hour), (route))' : '(route)';
   // dow/hour only mean something on the grid; the overview fills them with NULL.
   const dowHour = mode === 'routeGrid' ? 'dow, hour' : 'NULL::int AS dow, NULL::int AS hour';
@@ -59,11 +72,11 @@ function statsQuery(mode: 'perRoute' | 'routeGrid') {
   /** Rows of one table in the period, with Calgary-time day of week and hour. */
   const base = (table: string, timeCol: string, cols: string) => `
     SELECT route_short_name AS route,
-           extract(dow FROM ${timeCol} AT TIME ZONE '${CALGARY_TZ}')::int AS dow,
-           extract(hour FROM ${timeCol} AT TIME ZONE '${CALGARY_TZ}')::int AS hour,
+           extract(dow FROM ${local(timeCol)})::int AS dow,
+           extract(hour FROM ${local(timeCol)})::int AS hour,
            ${cols}
     FROM ${table}
-    WHERE ${timeCol} >= to_timestamp($1) AND ${timeCol} < to_timestamp($2)${routeFilter}`;
+    WHERE ${timeCol} >= to_timestamp($1) AND ${timeCol} < to_timestamp($2)${routeFilter(timeCol)}`;
 
   return `
     WITH arrivals AS (
@@ -139,6 +152,31 @@ export function createReliability(db: Db) {
         .map((r) => ({ dayOfWeek: r.dow!, hour: r.hour!, ...toStats(r) }))
         .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.hour - b.hour);
       return { ...p, route, overall: toStats(overallRow ?? EMPTY), cells };
+    },
+
+    /**
+     * How each route has done at one hour of the day, on weekdays or weekends.
+     * Routes without history get empty numbers.
+     */
+    async atHour(
+      routes: string[],
+      hour: number,
+      dayType: 'weekday' | 'weekend',
+      days: number,
+      nowSeconds: number,
+    ): Promise<RouteHourReliability[]> {
+      if (routes.length === 0) return [];
+      const p = period(days, nowSeconds);
+      const dows = dayType === 'weekend' ? [0, 6] : [1, 2, 3, 4, 5];
+      const { rows } = await db.query<Row>(statsQuery('atHour'), [
+        p.from,
+        p.to,
+        routes,
+        hour,
+        dows,
+      ]);
+      const byRoute = new Map(rows.map((r) => [r.route, r]));
+      return routes.map((route) => ({ route, stats: toStats(byRoute.get(route) ?? EMPTY) }));
     },
   };
 }

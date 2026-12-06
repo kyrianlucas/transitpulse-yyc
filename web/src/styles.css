@@ -502,3 +502,157 @@ body,
   margin: 0.75rem 0 0.25rem;
   font-size: 0.9rem;
 }
+
+/* ---------- my stop ---------- */
+
+.page input[type='search'] {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  max-width: 28rem;
+}
+
+.stop-code {
+  margin-left: 0.5rem;
+  color: #57606a;
+  font-weight: 400;
+  font-size: 0.85em;
+}
+
+.my-stop {
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+}
+
+.stop-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  max-width: 36rem;
+}
+
+.stop-results li + li {
+  border-top: 1px solid #eaeef2;
+}
+
+.stop-results a {
+  display: block;
+  padding: 0.6rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.stop-results a:hover,
+.stop-results a:focus {
+  background: #f6f7f9;
+}
+
+.button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button[aria-pressed='true'] {
+  border-color: var(--warn);
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.arrivals {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+}
+
+.arrival {
+  display: grid;
+  grid-template-columns: 3.25rem 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+}
+
+.arrival + .arrival {
+  border-top: 1px solid #eaeef2;
+}
+
+.arrival__route {
+  padding: 0.25rem 0;
+  border-radius: 999px;
+  background: var(--bus);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+}
+
+.arrival__main {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.arrival__status,
+.arrival__reliability {
+  font-size: 0.85rem;
+  color: #57606a;
+}
+
+.arrival--live .arrival__status {
+  color: var(--ok);
+}
+
+.arrival__warning {
+  font-size: 0.85rem;
+  color: var(--ghost);
+  font-weight: 600;
+}
+
+.arrival__warning::before {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.35em;
+  border: 2px dashed var(--ghost);
+  border-radius: 50%;
+  vertical-align: -0.1em;
+}
+
+.arrival__time {
+  display: grid;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrival__time strong {
+  font-size: 1.2rem;
+}
+
+.arrival__time span {
+  font-size: 0.8rem;
+  color: #57606a;
+}
+
+.arrival--canceled .arrival__route,
+.arrival--skipped .arrival__route {
+  background: var(--unknown);
+}
+
+.arrival--canceled .arrival__status,
+.arrival--skipped .arrival__status {
+  color: var(--train);
+  font-weight: 600;
+}
